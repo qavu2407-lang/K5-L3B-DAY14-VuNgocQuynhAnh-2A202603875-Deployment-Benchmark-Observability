@@ -112,6 +112,15 @@ Stack chạy bằng `docker compose -p k5-day14-observability ...`. Unit test al
 - `production/Dockerfile`: user `agent` có home là `/app` nhưng package được chép vào `/home/agent/.local`, nên Python không tìm thấy `uvicorn` và agent crash liên tục (nginx trả 502). Sửa `useradd -d /home/agent`.
 - Lệnh `docker compose run locust ...` tự bật lại service phụ thuộc theo `deploy.replicas: 2`, làm `--scale agent=1` bị đè thành 2 instance. Lần đo "1 instance" đầu tiên vì vậy bị sai (25,9% lỗi, phần lớn là 502 "no live upstreams" khi instance mới đang khởi động). Đã đo lại với `docker compose run --rm --no-deps locust ...`.
 
+### Exercise 7.4: Trả lời câu hỏi
+
+Đo lúc 23:27 ngày 2026-11-26: stack mặc định (2 instance agent, `MOCK_SLOW_RATE=0.03`), Locust headless 30 user, ramp 5, đã chạy được ~2 phút. Số lấy bằng đúng các query PromQL của dashboard (cửa sổ `rate[1m]`) qua API của Prometheus.
+
+1. **p95 và avg:** p95 = **1283 ms**, avg = **496 ms**, p50 = 265 ms, error rate 1.13%. p95 lớn gấp ~2,6 lần avg, còn avg lớn gấp ~1,9 lần p50, nghĩa là phân bố latency có đuôi dài. Phần lớn request xong trong ~250 ms, nhưng một nhóm nhỏ rất chậm: 3% request chậm của mock LLM (~1,7 s), cộng thêm thời gian xếp hàng vì mỗi agent bị giới hạn `cpus: 0.5` (lúc đo mỗi agent dùng ~60% CPU, đã chạm trần). Nhóm chậm này kéo avg lên nhưng không đủ để avg phản ánh được người dùng chậm. Nhìn avg 496 ms (vẫn dưới SLO 500 ms) thì tưởng ổn, trong khi 5% người dùng phải chờ trên 1,28 s.
+2. **Nginx có chia đều cho 2 instance không:** gần đều. `172.23.0.6` nhận 7.45 req/s, `172.23.0.5` nhận 6.34 req/s (54% / 46%). Upstream không khai báo thuật toán nên Nginx dùng round-robin mặc định, chia theo lượt chứ không theo tải. Chênh lệch nhỏ là do metric được đếm khi request *kết thúc* trong cửa sổ 1 phút: instance nào đang chậm hơn (bị throttle CPU) thì có ít request hoàn thành hơn trong cửa sổ đó.
+3. **Vì sao input tokens/s lớn hơn output tokens/s:** input **1003 tokens/s**, output **532 tokens/s** (gấp ~1,9 lần). Agent v2 làm RAG: prompt gửi LLM gồm câu hỏi **cộng với context lấy được từ retrieval**, còn câu trả lời thì ngắn. Ví dụ một dòng log: `input_tokens: 83`, `output_tokens: 44`. Lưu ý panel Tokens/s là biểu đồ xếp chồng (`stacking: normal`): đường trên cùng là tổng input + output, không phải output, nên nhìn nhanh dễ đọc nhầm là output lớn hơn.
+4. **`curl http://localhost:8080/metrics`:** trả `HTTP/1.1 404 Not Found` (trang 404 của Nginx). `nginx.conf` có `location = /metrics { return 404; }`: `/metrics` không được mở ra ngoài, vì nó lộ route, lưu lượng, chi phí và thông tin hệ thống. Prometheus vẫn scrape được vì nó gọi thẳng `agent:8000/metrics` trong mạng Docker nội bộ, không đi qua Nginx.
+
 ### 4.1 Screenshot
 
 - [x] Dashboard Grafana khi đang có tải: `screenshots/grafana-dashboard.png`
