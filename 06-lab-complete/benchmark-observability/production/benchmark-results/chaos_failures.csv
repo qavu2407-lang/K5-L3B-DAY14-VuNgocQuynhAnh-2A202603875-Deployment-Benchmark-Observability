@@ -1,0 +1,7 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/health,"gaierror(-2, 'Name or service not known')",10,2026-11-26T10:58:16Z,2026-11-26T10:58:24Z
+POST,/ask,HTTPError('504 Server Error: Gateway Time-out for url: /ask'),18,2026-11-26T10:53:02Z,2026-11-26T10:57:50Z
+GET,/health,HTTPError('502 Server Error: Bad Gateway for url: /health'),27,2026-11-26T10:49:34Z,2026-11-26T10:56:16Z
+POST,/ask,HTTPError('503 Server Error: Service Unavailable for url: /ask'),43,2026-11-26T10:47:03Z,2026-11-26T10:57:31Z
+POST,/ask,HTTPError('502 Server Error: Bad Gateway for url: /ask'),276,2026-11-26T10:47:13Z,2026-11-26T10:56:18Z
+POST,/ask,"gaierror(-2, 'Name or service not known')",55,2026-11-26T10:58:16Z,2026-11-26T10:58:24Z
